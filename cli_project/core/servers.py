@@ -21,12 +21,25 @@ A **stdio** entry needs ``command`` (plus optional ``args``, ``env`` and
 extra servers" — that is not an error. Anything malformed raises
 :class:`ValueError` with a message naming the problem, so a typo'd config
 fails loudly at startup instead of silently connecting to nothing.
+
+Per-server environment variables go in ``env`` and are passed to the
+spawned subprocess (on top of the small safe set the MCP SDK inherits,
+``HOME``, ``PATH`` and friends). Values may reference the chat process's
+own environment as ``${VAR}`` or ``$VAR`` — handy for secrets, so an API
+key lives in ``.env`` instead of ``mcp.json``::
+
+    "env": {"API_KEY": "${MY_API_KEY}", "DEBUG": "1"}
+
+A reference to an undefined variable fails loudly at startup, and ``$$``
+writes a literal ``$``.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -56,6 +69,31 @@ def _require_str(entry: dict[str, Any], key: str, name: str) -> str:
     return value
 
 
+_ENV_REF_RE = re.compile(r"\$(\$|\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def _expand_env_value(value: str, name: str) -> str:
+    """Expand ``${VAR}`` / ``$VAR`` references in one env value.
+
+    References are looked up in the chat process's own environment, so
+    secrets can live in ``.env`` instead of ``mcp.json``. ``$$`` writes a
+    literal ``$``. A reference to an undefined variable raises
+    :class:`ValueError` — a missing secret should fail loudly at startup,
+    not silently reach the server as an empty string.
+    """
+
+    def _replace(match: re.Match[str]) -> str:
+        if match.group(1) == "$":
+            return "$"
+        var = match.group(2) or match.group(3)
+        assert var is not None
+        if var not in os.environ:
+            raise ValueError(f"Server {name!r}: env value references undefined variable {var!r}.")
+        return os.environ[var]
+
+    return _ENV_REF_RE.sub(_replace, value)
+
+
 def _parse_entry(name: str, entry: Any) -> ServerConfig:
     if not isinstance(entry, dict):
         raise ValueError(f"Server {name!r}: entry must be an object.")
@@ -76,6 +114,7 @@ def _parse_entry(name: str, entry: Any) -> ServerConfig:
             isinstance(k, str) and isinstance(v, str) for k, v in env.items()
         ):
             raise ValueError(f"Server {name!r}: 'env' must be an object of string values.")
+        env = {key: _expand_env_value(value, name) for key, value in env.items()}
         cwd = entry.get("cwd")
         if cwd is not None and not isinstance(cwd, str):
             raise ValueError(f"Server {name!r}: 'cwd' must be a string.")

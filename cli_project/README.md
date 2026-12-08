@@ -118,6 +118,13 @@ entry needs `url`. Each server is keyed by its name (shown by `/tools`).
 A missing `mcp.json` simply means no extra servers; a malformed one fails
 loudly at startup with a message naming the problem.
 
+`env` sets per-server environment variables for the spawned subprocess
+(on top of the small safe set the MCP SDK inherits, like `PATH` and
+`HOME`). Values may reference the chat process's own environment as
+`${VAR}` or `$VAR` — so a secret can live in `.env` instead of `mcp.json`;
+`$$` writes a literal `$`. A reference to a variable that isn't set fails
+loudly at startup.
+
 ## Usage
 
 ### `@` mentions

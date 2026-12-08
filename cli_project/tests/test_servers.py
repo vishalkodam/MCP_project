@@ -1,6 +1,12 @@
-"""Tests for loading extra MCP servers from mcp.json (Day 13)."""
+"""Tests for loading extra MCP servers from mcp.json (Day 13).
+
+Day 14: per-server env vars — ``${VAR}`` / ``$VAR`` interpolation from the
+host environment, loud failure on undefined variables, and an end-to-end
+check that a configured env var actually reaches the spawned server.
+"""
 
 import json
+import sys
 
 import pytest
 from fastmcp.client.transports import StdioTransport, StreamableHttpTransport
@@ -148,3 +154,94 @@ def test_mcp_client_command_label():
 def test_mcp_client_needs_one_of_script_command_url():
     with pytest.raises(ValueError, match="needs a server script, a command, or a URL"):
         MCPClient()
+
+
+def test_env_value_interpolates_host_variables(monkeypatch, tmp_path):
+    monkeypatch.setenv("MCP_CHAT_TEST_SECRET", "s3cr3t")
+    path = _write_config(
+        tmp_path,
+        {
+            "mcpServers": {
+                "s": {
+                    "command": "python",
+                    "env": {
+                        "API_KEY": "${MCP_CHAT_TEST_SECRET}",
+                        "MODE": "prefix-$MCP_CHAT_TEST_SECRET-suffix",
+                        "PLAIN": "no-reference",
+                    },
+                }
+            }
+        },
+    )
+    config = load_servers_config(path)["s"]
+    assert config.env == {
+        "API_KEY": "s3cr3t",
+        "MODE": "prefix-s3cr3t-suffix",
+        "PLAIN": "no-reference",
+    }
+
+
+def test_env_value_undefined_variable_raises(monkeypatch, tmp_path):
+    monkeypatch.delenv("MCP_CHAT_TEST_NO_SUCH_VAR", raising=False)
+    path = _write_config(
+        tmp_path,
+        {
+            "mcpServers": {
+                "s": {"command": "python", "env": {"API_KEY": "${MCP_CHAT_TEST_NO_SUCH_VAR}"}}
+            }
+        },
+    )
+    with pytest.raises(ValueError, match="undefined variable 'MCP_CHAT_TEST_NO_SUCH_VAR'"):
+        load_servers_config(path)
+
+
+def test_env_value_double_dollar_is_literal(monkeypatch, tmp_path):
+    monkeypatch.setenv("MCP_CHAT_TEST_SECRET", "s3cr3t")
+    path = _write_config(
+        tmp_path,
+        {"mcpServers": {"s": {"command": "python", "env": {"COST": "$$5"}}}},
+    )
+    assert load_servers_config(path)["s"].env == {"COST": "$5"}
+
+
+_ENV_PROBE_SERVER = '''\
+import os
+from fastmcp import FastMCP
+
+mcp = FastMCP("env-probe")
+
+
+@mcp.tool()
+def probe() -> str:
+    """Return the PROBE_VAR env var."""
+    return os.environ.get("PROBE_VAR", "<missing>")
+
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")
+'''
+
+
+async def test_config_env_reaches_spawned_server(monkeypatch, tmp_path):
+    """An interpolated env var from mcp.json is visible to the server process."""
+    monkeypatch.setenv("MCP_CHAT_TEST_SECRET", "s3cr3t")
+    server_script = tmp_path / "env_probe_server.py"
+    server_script.write_text(_ENV_PROBE_SERVER, encoding="utf-8")
+    path = _write_config(
+        tmp_path,
+        {
+            "mcpServers": {
+                "probe": {
+                    "command": sys.executable,
+                    "args": [str(server_script)],
+                    "env": {"PROBE_VAR": "${MCP_CHAT_TEST_SECRET}"},
+                }
+            }
+        },
+    )
+    config = load_servers_config(path)["probe"]
+    assert config.env == {"PROBE_VAR": "s3cr3t"}
+    async with client_for(config) as client:
+        # call_tool appends the structured output after the text result.
+        result = await client.call_tool("probe", {})
+        assert result.startswith("s3cr3t")

@@ -26,7 +26,7 @@ run `ruff check`, `ruff format --check`, and `pytest`, then commit.
 - [x] Day 11: Retry with backoff when a server subprocess fails to spawn.
 - [x] Day 12: Cache tool schemas per session instead of re-listing every turn.
 - [x] Day 13: Load extra servers from an `mcp.json` config file (stdio + http entries).
-- [ ] Day 14: Support per-server env vars in the `mcp.json` config.
+- [x] Day 14: Support per-server env vars in the `mcp.json` config.
 - [ ] Day 15: Namespace colliding tool names as `<server>__<tool>` instead of first-wins.
 
 ## Week 4 — Developer experience & docs
