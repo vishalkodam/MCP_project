@@ -23,6 +23,7 @@ Claude Code, or any other MCP client.
 - 🔁 Server connection retries with exponential backoff when the subprocess fails to spawn (3 retries, starting at 0.5 s)
 - 🗂️ Tool schemas are cached per session — the server is only asked once per connection, not on every turn (`refresh_tools()` re-lists when tools change)
 - 🧩 Extra MCP servers load from `mcp.json` — stdio (`command`/`args`) and Streamable HTTP (`url`) entries connect automatically alongside the document server
+- 🏷️ Tools with the same name on different servers are namespaced as `<server>__<tool>` instead of first-wins, so both stay callable
 - ✅ Test suite, linting, and CI included
 
 ## Tech stack
