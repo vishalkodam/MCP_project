@@ -9,7 +9,10 @@ Run over stdio (default — used by the chat CLI)::
 
 Run over Streamable HTTP (for remote clients such as Claude Desktop)::
 
-    python mcp_server.py --transport http --port 8000
+    python mcp_server.py --transport http --host 0.0.0.0 --port 8000
+
+``--host`` defaults to 127.0.0.1 (or ``$MCP_HOST``); bind 0.0.0.0 inside a
+container so the published port is reachable — see ``Dockerfile``.
 """
 
 from __future__ import annotations
@@ -384,7 +387,8 @@ its contents.
 """
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse server CLI args; each flag falls back to its ``MCP_*`` env var."""
     parser = argparse.ArgumentParser(description="Document MCP server")
     parser.add_argument(
         "--transport",
@@ -393,15 +397,24 @@ def main() -> None:
         help="Transport to serve on (default: stdio).",
     )
     parser.add_argument(
+        "--host",
+        default=os.getenv("MCP_HOST", "127.0.0.1"),
+        help="Host for the http transport (default: 127.0.0.1; use 0.0.0.0 in Docker).",
+    )
+    parser.add_argument(
         "--port",
         type=int,
         default=int(os.getenv("MCP_PORT", "8000")),
         help="Port for the http transport (default: 8000).",
     )
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args()
 
     if args.transport == "http":
-        mcp.run(transport="http", port=args.port)
+        mcp.run(transport="http", host=args.host, port=args.port)
     else:
         mcp.run(transport="stdio")
 

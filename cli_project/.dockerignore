@@ -1,0 +1,12 @@
+# Keep the standalone-server image context small and secret-free.
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+tests/
+core/
+main.py
+mcp_client.py
+mcp.json

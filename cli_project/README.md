@@ -20,6 +20,7 @@ Claude Code, or any other MCP client.
 - 👀 `refresh_docs` reports what changed in `docs/` (added / modified / removed) since the last check — the `docs://documents` resource itself is already read live from disk on every call
 - 📦 Real document parsing: Markdown, text, **PDF**, and **Word** files
 - 🌐 Server runs over **stdio** locally or **Streamable HTTP** for remote clients
+- 🐳 `Dockerfile` runs the document server standalone over HTTP — no API key needed
 - 🔁 Server connection retries with exponential backoff when the subprocess fails to spawn (3 retries, starting at 0.5 s)
 - 🗂️ Tool schemas are cached per session — the server is only asked once per connection, not on every turn (`refresh_tools()` re-lists when tools change)
 - 🧩 Extra MCP servers load from `mcp.json` — stdio (`command`/`args`) and Streamable HTTP (`url`) entries connect automatically alongside the document server
@@ -191,6 +192,26 @@ Or register it in Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
+### Docker (standalone server)
+
+Run just the document server in a container — no Anthropic API key needed,
+since the chat CLI is not part of the image:
+
+```bash
+docker build -t mcp-docs cli_project
+docker run --rm -p 8000:8000 mcp-docs
+```
+
+The server then speaks Streamable HTTP at `http://localhost:8000/mcp`
+(point the chat or Claude Desktop at it as above). The image binds
+`0.0.0.0:8000` (`MCP_HOST` / `MCP_PORT` override it) and serves the sample
+documents baked into `/app/docs`. To serve your own documents instead,
+mount them over that directory:
+
+```bash
+docker run --rm -p 8000:8000 -v "$PWD/my-docs:/app/docs" mcp-docs
+```
+
 ## Project structure
 
 ```
@@ -198,6 +219,7 @@ cli_project/
 ├── main.py            # CLI entrypoint: config, server startup, chat loop
 ├── mcp_server.py      # FastMCP server: tools, resources, prompts, doc store
 ├── mcp_client.py      # Async client wrapper (stdio + Streamable HTTP)
+├── Dockerfile         # Standalone document server image (HTTP on :8000)
 ├── core/
 │   ├── chat.py        # Tool-use conversation loop
 │   ├── cli_chat.py    # @ mentions and / command handling
@@ -245,6 +267,8 @@ push and pull request.
 | `CLAUDE_MODEL` | Model ID, e.g. `claude-sonnet-5` (required) | — |
 | `DOCS_DIR` | Where the server looks for documents | `cli_project/docs` |
 | `MCP_TRANSPORT` | `stdio` or `http` | `stdio` |
+| `MCP_HOST` | Host the server binds in `http` mode | `127.0.0.1` (`0.0.0.0` in Docker) |
+| `MCP_PORT` | Port the server binds in `http` mode | `8000` |
 | `MCP_SERVER_URL` | Server URL for `http` transport | `http://localhost:8000/mcp` |
 
 ## Roadmap

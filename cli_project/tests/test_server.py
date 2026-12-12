@@ -284,3 +284,27 @@ async def test_missing_doc_is_tool_error():
     async with Client(mcp) as client:
         with pytest.raises(ToolError):
             await client.call_tool("read_doc_contents", {"doc_id": "nope.md"})
+
+
+def test_parse_args_defaults(monkeypatch):
+    from mcp_server import parse_args
+
+    for var in ("MCP_TRANSPORT", "MCP_HOST", "MCP_PORT"):
+        monkeypatch.delenv(var, raising=False)
+    args = parse_args([])
+    assert args.transport == "stdio"
+    assert args.host == "127.0.0.1"
+    assert args.port == 8000
+
+
+def test_parse_args_env_and_cli_override(monkeypatch):
+    from mcp_server import parse_args
+
+    monkeypatch.setenv("MCP_TRANSPORT", "http")
+    monkeypatch.setenv("MCP_HOST", "0.0.0.0")
+    monkeypatch.setenv("MCP_PORT", "9000")
+    args = parse_args([])
+    assert (args.transport, args.host, args.port) == ("http", "0.0.0.0", 9000)
+    # Explicit flags win over the environment (the Dockerfile relies on this).
+    args = parse_args(["--host", "127.0.0.1", "--port", "8000"])
+    assert (args.host, args.port) == ("127.0.0.1", 8000)
