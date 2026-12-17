@@ -32,7 +32,7 @@ run `ruff check`, `ruff format --check`, and `pytest`, then commit.
 ## Week 4 — Developer experience & docs
 
 - [x] Day 16: Add a `Dockerfile` for running the server standalone.
-- [ ] Day 17: Add `CONTRIBUTING.md` (setup, tests, commit style).
+- [x] Day 17: Add `CONTRIBUTING.md` (setup, tests, commit style).
 - [ ] Day 18: Add a mermaid architecture diagram to the README.
 - [ ] Day 19: Start `CHANGELOG.md` (Keep a Changelog format) and document 0.2.0.
 - [ ] Day 20: Add an example second server (`examples/calculator_server.py`).
