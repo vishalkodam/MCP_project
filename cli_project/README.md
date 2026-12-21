@@ -234,18 +234,23 @@ cli_project/
 
 ## How it fits together
 
-```
-┌─────────┐  stdio/HTTP   ┌──────────────┐  tool calls   ┌─────────────┐
-│ main.py │◄──────────────► mcp_server.py │◄──────────────► │  docs/*.md  │
-│ (CLI +  │               │ (FastMCP:    │               │  docs/*.pdf │
-│  Claude)│               │  tools,       │               └─────────────┘
-└─────────┘               │  resources,  │
-                          │  prompts)    │
-                          └──────────────┘
+```mermaid
+flowchart LR
+    user([You]) --> cli["main.py<br/>prompt-toolkit CLI"]
+    cli --> chat["core/chat.py<br/>tool-use loop"]
+    chat <--> claude["Claude<br/>Anthropic Messages API"]
+    chat --> tools["core/tools.py<br/>ToolManager"]
+    tools --> client["mcp_client.py<br/>MCPClient"]
+    client -->|"stdio or Streamable HTTP"| server["mcp_server.py<br/>FastMCP: tools, resources, prompts"]
+    server <--> docs[("docs/<br/>.md · .txt · .pdf · .docx")]
+    config["mcp.json<br/>extra servers"] -.-> client
+    chat <--> history[("~/.mcp_chat/history.json")]
 ```
 
 `core/tools.py` converts each MCP tool schema into an Anthropic `input_schema`
 and routes the model's `tool_use` blocks back to the server that owns them.
+Tools offered by more than one server are namespaced as `<server>__<tool>` so
+every server's tools stay callable.
 
 ## Development
 
